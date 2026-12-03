@@ -39,7 +39,9 @@ const globalForDb = globalThis as unknown as {
 };
 
 function resolveDbPath(): string {
-  return process.env.IMFLOW_DB_PATH || path.join(process.cwd(), "data", "imflow.db");
+  if (process.env.IMFLOW_DB_PATH) return process.env.IMFLOW_DB_PATH;
+  if (process.env.VERCEL) return path.join("/tmp", "imflow.db");
+  return path.join(process.cwd(), "data", "imflow.db");
 }
 
 function safeAlter(db: DatabaseSync, sql: string) {
