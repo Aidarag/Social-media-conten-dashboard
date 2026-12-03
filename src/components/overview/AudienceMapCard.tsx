@@ -1,81 +1,105 @@
 "use client";
 
-export function AudienceMapCard() {
-  // Honest geographic indicators: no fabricated percentages; ready for connected API / studio country data
-  const regions = [
+interface CountryStat {
+  country: string;
+  pct: number | null; // null when unavailable from platform API / studio logs
+  dotColor: string;
+  spark: string;
+  posClass: string;
+}
+
+interface Props {
+  countryStats?: Record<string, number | null>;
+}
+
+// Compact 36x14 dot-matrix world map mask (1 = land dot, 0 = ocean)
+const WORLD_DOT_ROWS = [
+  "000111110000000000111110000000000000",
+  "001111111100000001111111111110000000",
+  "011111111110000011111111111111100000",
+  "001111111100000011111111111111110000",
+  "000111111000000001111111111111100000",
+  "000011110000000001111110111111000000",
+  "000001100000000011111110011110000000",
+  "000000111000000011111110001100000000",
+  "000000111100000001111100000010000000",
+  "000000011110000000111100000000111000",
+  "000000011100000000111000000001111100",
+  "000000001100000000010000000000111000",
+  "000000001000000000000000000000000000",
+];
+
+export function AudienceMapCard({ countryStats }: Props) {
+  const regions: CountryStat[] = [
     {
       country: "Canada",
-      status: "Studio data",
+      pct: countryStats?.Canada ?? null,
       dotColor: "#ef4444",
       spark: "M2 12 L10 9 L18 11 L26 6",
-      posClass: "top-6 left-4 sm:left-8",
+      posClass: "top-4 left-3 sm:left-6",
     },
     {
       country: "France",
-      status: "Studio data",
+      pct: countryStats?.France ?? null,
       dotColor: "#22c55e",
       spark: "M2 12 L10 10 L18 7 L26 4",
-      posClass: "top-2 right-6 sm:right-12",
+      posClass: "top-1 right-6 sm:right-10",
     },
     {
       country: "Benin",
-      status: "Studio data",
+      pct: countryStats?.Benin ?? null,
       dotColor: "#16a34a",
       spark: "M2 11 L10 8 L18 6 L26 3",
-      posClass: "bottom-9 right-4 sm:right-8",
+      posClass: "bottom-9 right-3 sm:right-6",
     },
     {
       country: "United States",
-      status: "Studio data",
+      pct: countryStats?.["United States"] ?? null,
       dotColor: "#3b82f6",
       spark: "M2 12 L10 11 L18 8 L26 6",
-      posClass: "bottom-1 right-16 sm:right-24",
+      posClass: "bottom-1 left-12 sm:left-20",
     },
   ];
 
   return (
-    <div className="relative mt-2 pt-1 pb-2 min-h-[158px]">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold" style={{ color: "#111317" }}>
+    <div className="relative mt-2 pt-1 pb-1 min-h-[158px]">
+      <div className="mb-1.5">
+        <span className="text-xs font-bold tracking-tight" style={{ color: "#111317" }}>
           Where My Audience Is
-        </span>
-        <span className="text-[10.5px]" style={{ color: "#7c8492" }}>
-          Connect API or log country stats
         </span>
       </div>
 
-      {/* Stylized Soft-Gray Geographic Silhouette Map */}
-      <div className="relative h-[136px] w-full overflow-hidden rounded-2xl">
+      {/* Dotted Black World Map */}
+      <div className="relative h-[138px] w-full overflow-hidden rounded-2xl">
         <svg
-          viewBox="0 0 560 190"
-          className="w-full h-full opacity-65"
+          viewBox="0 0 360 134"
+          className="w-full h-full"
           fill="none"
           aria-hidden="true"
         >
-          {/* Americas silhouette */}
-          <path
-            d="M42 42 C68 24, 130 22, 165 44 C180 54, 174 78, 152 92 C142 100, 156 124, 142 154 C128 176, 108 172, 98 148 C90 128, 72 114, 58 94 C40 72, 30 52, 42 42 Z"
-            fill="#dfe3ea"
-          />
-          {/* Europe & Africa silhouette */}
-          <path
-            d="M255 34 C290 22, 344 26, 362 48 C372 62, 358 80, 346 92 C362 110, 354 148, 330 168 C312 180, 290 166, 282 140 C276 118, 256 106, 250 86 C244 64, 238 44, 255 34 Z"
-            fill="#dfe3ea"
-          />
-          {/* Asia silhouette */}
-          <path
-            d="M378 38 C422 24, 492 32, 520 62 C536 80, 518 112, 488 122 C462 130, 426 118, 402 104 C380 90, 362 56, 378 38 Z"
-            fill="#dfe3ea"
-          />
+          {WORLD_DOT_ROWS.map((row, rIdx) =>
+            row.split("").map((cell, cIdx) =>
+              cell === "1" ? (
+                <circle
+                  key={`${rIdx}-${cIdx}`}
+                  cx={cIdx * 10 + 5}
+                  cy={rIdx * 10 + 7}
+                  r={1.7}
+                  fill="#111317"
+                  fillOpacity={0.78}
+                />
+              ) : null
+            )
+          )}
         </svg>
 
-        {/* Floating Region Pills (matching Tessera West/North/East/South pills) */}
+        {/* Floating Country Pills (display actual percentages when available, "—" when unavailable) */}
         {regions.map((r) => (
           <div
             key={r.country}
             className={`absolute ${r.posClass} flex items-center gap-2 rounded-2xl px-2.5 py-1.5 shadow-sm`}
             style={{
-              background: "rgba(255, 255, 255, 0.92)",
+              background: "rgba(255, 255, 255, 0.93)",
               backdropFilter: "blur(8px)",
               border: "1px solid rgba(255, 255, 255, 0.98)",
             }}
@@ -91,11 +115,11 @@ export function AudienceMapCard() {
               <p className="text-[11px] font-semibold" style={{ color: "#111317" }}>
                 {r.country}
               </p>
-              <p className="text-[9.5px]" style={{ color: "#7c8492" }}>
-                {r.status}
+              <p className="font-mono-num text-[10px] font-semibold" style={{ color: "#4b525e" }}>
+                {r.pct !== null ? `${r.pct}%` : "—"}
               </p>
             </div>
-            <svg width="28" height="14" viewBox="0 0 28 14" fill="none" className="hidden sm:block">
+            <svg width="26" height="14" viewBox="0 0 28 14" fill="none" className="hidden sm:block">
               <path d={r.spark} stroke={r.dotColor} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>

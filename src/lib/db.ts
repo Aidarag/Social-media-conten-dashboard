@@ -733,6 +733,46 @@ export function listAccounts(): Account[] {
   return rows.map(mapAccount);
 }
 
+export function createAccount(input: {
+  name: string;
+  platform: Account["platform"];
+  handle: string;
+  purpose?: string;
+}): Account {
+  const id = `${input.platform}-${crypto.randomUUID().slice(0, 6)}`;
+  const now = new Date().toISOString();
+  const accentMap: Record<Account["platform"], Account["accentColor"]> = {
+    instagram: "sage",
+    tiktok: "pink",
+    linkedin: "slate",
+  };
+  const cleanHandle = input.handle.trim().startsWith("@") || input.platform === "linkedin"
+    ? input.handle.trim()
+    : `@${input.handle.trim()}`;
+
+  getDb()
+    .prepare(
+      `INSERT INTO accounts (
+        id, name, platform, handle, purpose, accent_color, connection_status,
+        trends_opt_in, prioritize_original_storytelling, last_synced_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'manual', 0, 0, NULL, ?)`
+    )
+    .run(
+      id,
+      input.name.trim(),
+      input.platform,
+      cleanHandle,
+      (input.purpose ?? "").trim() || `${input.platform} creator account`,
+      accentMap[input.platform],
+      now
+    );
+
+  const row = getDb()
+    .prepare("SELECT * FROM accounts WHERE id = ?")
+    .get(id) as Record<string, unknown>;
+  return mapAccount(row);
+}
+
 export function updateAccount(
   id: string,
   patch: Partial<

@@ -1,23 +1,62 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ArrowUp } from "lucide-react";
+import { Spinner } from "@/components/ui/Spinner";
+import type { Account } from "@/lib/types";
+import type { UpcomingPublicationItem } from "@/components/overview/SchedulePreviewCard";
 
-const SUGGESTED_QUESTIONS = [
-  "Which ideas are ready to schedule this week?",
-  "How is Les Aventures de Im performing?",
-  "What should I film first tomorrow?",
-];
+interface Props {
+  accounts: Account[];
+  upcoming: UpcomingPublicationItem[];
+  readyCount: number;
+}
 
-export function AskImflowCard() {
+export function AskImflowCard({ accounts, upcoming, readyCount }: Props) {
   const [input, setInput] = useState("");
-  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [replyText, setReplyText] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  const suggestedQuestions = useMemo(() => {
+    const firstAcc = accounts.find((a) => a.id === "tiktok-aventures") ?? accounts[0];
+    const nextPub = upcoming[0];
+    return [
+      readyCount > 0
+        ? `How should I schedule my ${readyCount} ready idea${readyCount !== 1 ? "s" : ""}?`
+        : "Which raw ideas should I develop first this week?",
+      firstAcc
+        ? `What's working best on ${firstAcc.name.split("—")[1]?.trim() || firstAcc.name}?`
+        : "Which account should I prioritize this week?",
+      nextPub
+        ? `Help me sharpen the hook for "${nextPub.ideaTitle.slice(0, 28)}${nextPub.ideaTitle.length > 28 ? "…" : ""}"`
+        : "Suggest a balanced posting cadence for my accounts",
+    ];
+  }, [accounts, upcoming, readyCount]);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim()) return;
-    // Intentionally do not fabricate AI responses (per user instructions)
-    setSubmittedNotice(true);
+    if (!input.trim() || loading) return;
+    setLoading(true);
+    setReplyText(null);
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: input.trim() }),
+      });
+      const data = await res.json();
+      if (data.answer) {
+        setReplyText(data.answer);
+      } else if (data.message) {
+        setReplyText(data.message);
+      } else if (data.error) {
+        setReplyText(data.error);
+      }
+    } catch {
+      setReplyText("Could not reach Ask Imflow service.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -35,12 +74,9 @@ export function AskImflowCard() {
         style={{ background: "#ffffff" }}
       />
 
-      {/* Top Floating 4-Cube Emblem (matching Ask Tessera's 3D glass cubes) */}
+      {/* Top Floating 4-Cube Emblem */}
       <div className="relative flex flex-col items-center text-center pt-1">
-        <div
-          className="grid grid-cols-2 gap-1.5 p-2 mb-3 -rotate-6"
-          aria-hidden="true"
-        >
+        <div className="grid grid-cols-2 gap-1.5 p-2 mb-3 -rotate-6" aria-hidden="true">
           <span
             className="w-7 h-7 rounded-xl shadow-md"
             style={{
@@ -79,32 +115,33 @@ export function AskImflowCard() {
         </p>
       </div>
 
-      {/* Suggested Question Pills */}
+      {/* Personalized Suggested Question Pills */}
       <div className="relative space-y-1.5 my-3">
-        {SUGGESTED_QUESTIONS.map((q) => (
+        {suggestedQuestions.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => {
               setInput(q);
-              setSubmittedNotice(false);
+              setReplyText(null);
             }}
-            className="btn-press w-full text-center rounded-full px-3.5 py-2 text-[11px] font-medium shadow-sm transition-transform"
+            className="btn-press w-full text-center rounded-full px-3.5 py-2 text-[11px] font-medium shadow-sm transition-transform truncate"
             style={{
               background: "rgba(255, 255, 255, 0.88)",
               color: "#111317",
             }}
+            title={q}
           >
             {q}
           </button>
         ))}
 
-        {submittedNotice && (
+        {replyText && (
           <p
-            className="panel-enter text-center text-[10.5px] font-medium px-3 py-1.5 rounded-xl"
-            style={{ background: "rgba(15, 23, 42, 0.78)", color: "#ffffff" }}
+            className="panel-enter text-left text-[11px] leading-relaxed px-3 py-2 rounded-2xl max-h-24 overflow-y-auto"
+            style={{ background: "rgba(15, 23, 42, 0.84)", color: "#ffffff" }}
           >
-            Ask Imflow AI chat will be connected in the next phase.
+            {replyText}
           </p>
         )}
       </div>
@@ -123,7 +160,7 @@ export function AskImflowCard() {
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
-              setSubmittedNotice(false);
+              setReplyText(null);
             }}
             placeholder="Ask Imflow anything…"
             aria-label="Ask Imflow"
@@ -132,11 +169,12 @@ export function AskImflowCard() {
           />
           <button
             type="submit"
+            disabled={loading || !input.trim()}
             aria-label="Send question"
-            className="btn-press w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0"
+            className="btn-press w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 disabled:opacity-50"
             style={{ background: "#111317" }}
           >
-            <ArrowUp size={13} />
+            {loading ? <Spinner size={12} /> : <ArrowUp size={13} />}
           </button>
         </div>
       </form>
